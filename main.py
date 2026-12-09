@@ -289,7 +289,12 @@ def on_batch(state, batch):
     allow_entries = (drawdown_bps < BLOCK_DD_BPS
                      and equity >= FLOOR_LAMPORTS)
     if allow_entries:
-        free = state.free_cash_lamports()
+        # Orders already appended this batch (the step-4 sells) are not in
+        # state.pending yet -- run() records them only after on_batch returns --
+        # so free_cash_lamports() has not reserved their tx fees. Reserve them
+        # here, or a buy could be sized against cash the sells' fees will take
+        # and be rejected (the candidate is deleted on send, so no retry).
+        free = state.free_cash_lamports() - len(orders) * tx_fee
         slots_open = caps["max_open_positions"] - state.committed_position_count()
         # Rank passing candidates by opening volume, mint as tie-break.
         ranked = []
